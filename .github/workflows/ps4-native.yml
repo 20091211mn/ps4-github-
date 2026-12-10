@@ -1,0 +1,85 @@
+name: Build PS4 GitHub PKG
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/ps4-native.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  pkg:
+    runs-on: ubuntu-22.04
+    env:
+      CLR_OPENSSL_VERSION_OVERRIDE: '1.1'
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: sudo apt-get update -y && sudo apt-get install -y clang lld jq
+
+      - name: Install libssl1.1
+        run: |
+          cd /tmp
+          for U in http://security.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2_amd64.deb; do
+            curl -fsSL "$U" -o libssl1.1.deb && break
+          done
+          sudo dpkg -i libssl1.1.deb
+
+      - name: Download OpenOrbis toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          URL=""
+          for i in 1 2 3 4 5; do
+            URL=$(curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest | jq -r '[(.assets // [])[] | select(.name|test("linux|toolchain";"i"))][0].browser_download_url // empty')
+            [ -n "$URL" ] && break
+            sleep 8
+          done
+          [ -n "$URL" ] || { echo "no toolchain"; exit 1; }
+          mkdir -p /tmp/oo && curl -sL "$URL" -o /tmp/oo/tc.pkg
+          cd /tmp/oo && (tar -xf tc.pkg 2>/dev/null || unzip -q tc.pkg)
+          LX=$(find /tmp/oo -name link.x | head -1)
+          echo "OO_PS4_TOOLCHAIN=$(dirname "$LX")" >> "$GITHUB_ENV"
+          chmod -R +x "$(dirname "$LX")/bin" || true
+
+      - name: Build native PKG (Piglet GPU + HTTPS)
+        run: |
+          S="$OO_PS4_TOOLCHAIN/samples"
+          BUILD=${{ github.run_number }}
+          VER=$(printf "01.%02d" $((BUILD % 100)))
+          N=ps4github
+          if [ ! -d "$S/piglet" ]; then
+            git clone -q --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain /tmp/oo-src
+            cp -r /tmp/oo-src/samples/piglet "$S/piglet"
+          fi
+          rm -rf "$S/$N" && cp -r "$S/piglet" "$S/$N"
+          rm -rf "$S/$N/piglet" && mkdir -p "$S/$N/$N"
+          cp native/src/*.h "$S/$N/$N/" 2>/dev/null || true
+          cp native/src/main_ps4.cpp "$S/$N/$N/main.cpp"
+          cd "$S/$N"
+          sed -i "s/^LIBS .*/LIBS        := -lc -lkernel -lc++ -lSceShellCoreUtil -lSceSysmodule -lSceSystemService -lScePigletv2VSH -lScePrecompiledShaders -lSceNet -lSceNetCtl -lSceSsl -lSceHttp -lSceUserService -lScePad/" Makefile
+          sed -i "s/^EXTRAFLAGS .*/EXTRAFLAGS  := -fexceptions -fcxx-exceptions -O2 -DBUILD_ID=$BUILD/" Makefile
+          sed -i "s/^VERSION .*/VERSION     := $VER/; s/^TITLE .*/TITLE       := GitHub PS4/; s/^TITLE_ID .*/TITLE_ID    := GHUB00001/; s/^CONTENT_ID .*/CONTENT_ID  := IV0000-GHUB00001_00-GITHUBPS4CLIENT0/" Makefile
+          cp "$GITHUB_WORKSPACE/native/icon0.png" sce_sys/icon0.png || true
+          make
+          cp ./*.pkg "$GITHUB_WORKSPACE/GitHub-PS4.pkg"
+          cp ./*.pkg "$GITHUB_WORKSPACE/GitHub-PS4-b$BUILD.pkg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GitHub-PS4-pkg
+          path: |
+            GitHub-PS4.pkg
+            GitHub-PS4-b*.pkg
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ps4-latest
+          name: GitHub Client (PS4 PKG)
+          files: |
+            GitHub-PS4.pkg
+            GitHub-PS4-b*.pkg
