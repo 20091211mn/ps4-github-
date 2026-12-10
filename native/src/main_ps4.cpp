@@ -84,6 +84,5 @@ int main() {
     }
 
     if (pad >= 0) scePadClose(pad);
-    sceKernelExitProcess(0);
     return 0;
 }
