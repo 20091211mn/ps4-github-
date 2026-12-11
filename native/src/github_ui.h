@@ -168,7 +168,7 @@ static std::string fetch_github_repos(const char* username, std::string& statusO
     int reqId = sceHttpCreateRequestWithURL(connId, ORBIS_METHOD_GET, url, 0);
     if (reqId < 0) { statusOut = "REQ ERR"; sceHttpDeleteConnection(connId); sceHttpDeleteTemplate(tmplId); sceHttpTerm(httpId); return ""; }
 
-    sceHttpAddRequestHeader(reqId, "Accept", "application/vnd.github+json", ORBIS_HTTP_HEADER_OVERWRITE);
+    sceHttpAddRequestHeader(reqId, "Accept", "application/vnd.github+json", 0);
     int sendRet = sceHttpSendRequest(reqId, nullptr, 0);
     if (sendRet < 0) {
         char buf[64];
