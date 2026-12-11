@@ -56,7 +56,7 @@ jobs:
             git clone -q --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain /tmp/oo-src
             cp -r /tmp/oo-src/samples/piglet "$S/piglet"
           fi
-          rm -rf "$S/$N" && cp -r "$S/piglet" "$S/$N"
+          rm -rf "$S/$N" && cp -r "$S/piglet" "$S/$N" && mv "$S/$N/piglet" "$S/$N/$N"
           cd "$S/$N"
           sed -i "s/^VERSION .*/VERSION     := $VER/; s/^TITLE .*/TITLE       := GitHub PS4/; s/^TITLE_ID .*/TITLE_ID    := GHUB00001/; s/^CONTENT_ID .*/CONTENT_ID  := IV0000-GHUB00001_00-GITHUBPS4CLIENT0/" Makefile
           cp "$GITHUB_WORKSPACE/native/icon0.png" sce_sys/icon0.png || true
