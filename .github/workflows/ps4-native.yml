@@ -49,9 +49,9 @@ jobs:
           fi
           rm -rf "$S/$N" && cp -r "$S/piglet" "$S/$N" && mv "$S/$N/piglet" "$S/$N/$N"
           cp native/src/github_ui.h "$S/$N/$N/github_ui.h"
-          python3 - << 'PYEOF'
+          python3 - "$S/$N/$N/main.cpp" << 'PYEOF'
           import os
-          p = os.path.expandvars("$S/$N/$N/main.cpp")
+          import sys; p = sys.argv[1]
           txt = open(p).read()
           txt = '#include "github_ui.h"\n' + txt
           idx = txt.find("while")
