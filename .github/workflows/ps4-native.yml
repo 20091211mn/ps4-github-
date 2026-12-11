@@ -46,7 +46,7 @@ jobs:
           echo "OO_PS4_TOOLCHAIN=$(dirname "$LX")" >> "$GITHUB_ENV"
           chmod -R +x "$(dirname "$LX")/bin" || true
 
-      - name: Build native PKG (Piglet GPU + HTTPS)
+      - name: Build native PKG (Official Piglet Base)
         run: |
           S="$OO_PS4_TOOLCHAIN/samples"
           BUILD=${{ github.run_number }}
@@ -57,12 +57,7 @@ jobs:
             cp -r /tmp/oo-src/samples/piglet "$S/piglet"
           fi
           rm -rf "$S/$N" && cp -r "$S/piglet" "$S/$N"
-          rm -rf "$S/$N/piglet" && mkdir -p "$S/$N/$N"
-          cp native/src/*.h "$S/$N/$N/" 2>/dev/null || true
-          cp native/src/main_ps4.cpp "$S/$N/$N/main.cpp"
           cd "$S/$N"
-          sed -i "s/^LIBS .*/LIBS        := -lc -lkernel -lc++ -lSceShellCoreUtil -lSceSysmodule -lSceSystemService -lScePigletv2VSH -lScePrecompiledShaders -lSceNet -lSceNetCtl -lSceSsl -lSceHttp -lSceUserService -lScePad/" Makefile
-          sed -i "s/^EXTRAFLAGS .*/EXTRAFLAGS  := -fexceptions -fcxx-exceptions -O2 -DBUILD_ID=$BUILD/" Makefile
           sed -i "s/^VERSION .*/VERSION     := $VER/; s/^TITLE .*/TITLE       := GitHub PS4/; s/^TITLE_ID .*/TITLE_ID    := GHUB00001/; s/^CONTENT_ID .*/CONTENT_ID  := IV0000-GHUB00001_00-GITHUBPS4CLIENT0/" Makefile
           cp "$GITHUB_WORKSPACE/native/icon0.png" sce_sys/icon0.png || true
           make
