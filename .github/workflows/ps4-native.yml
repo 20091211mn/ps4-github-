@@ -54,12 +54,14 @@ jobs:
           d = sys.argv[1]
           injected = False
           for path in sorted(glob.glob(os.path.join(d, "*.cpp"))):
-              txt = open(path).read()
-              idx = txt.find("eglSwapBuffers")
-              if idx != -1:
-                  txt = '#include "github_ui.h"\n' + txt[:idx] + "github_ui_run();\n    " + txt[idx:]
-                  open(path, "w").write(txt)
-                  print("Injected before eglSwapBuffers in:", path)
+              lines = open(path).readlines()
+              swap_i = next((i for i, l in enumerate(lines) if "eglSwapBuffers" in l), -1)
+              if swap_i != -1:
+                  inc_i = next((i for i, l in enumerate(lines) if not l.strip().startswith("#") and l.strip() != ""), 0)
+                  lines.insert(swap_i, "    github_ui_run();\n")
+                  lines.insert(inc_i, '#include "github_ui.h"\n')
+                  open(path, "w").writelines(lines)
+                  print("Injected cleanly in:", path)
                   injected = True
                   break
           assert injected, "eglSwapBuffers not found in any cpp"
