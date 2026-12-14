@@ -49,15 +49,20 @@ jobs:
           fi
           rm -rf "$S/$N" && cp -r "$S/piglet" "$S/$N" && mv "$S/$N/piglet" "$S/$N/$N"
           cp native/src/github_ui.h "$S/$N/$N/github_ui.h"
-          python3 - "$S/$N/$N/main.cpp" << 'PYEOF'
-          import os
-          import sys; p = sys.argv[1]
-          txt = open(p).read()
-          txt = '#include "github_ui.h"\n' + txt
-          idx = txt.find("while")
-          if idx != -1:
-              txt = txt[:idx] + "github_ui_run(); return 0;\n    " + txt[idx:]
-          open(p, "w").write(txt)
+          python3 - "$S/$N/$N" << 'PYEOF'
+          import os, sys, glob
+          d = sys.argv[1]
+          injected = False
+          for path in sorted(glob.glob(os.path.join(d, "*.cpp"))):
+              txt = open(path).read()
+              idx = txt.find("eglSwapBuffers")
+              if idx != -1:
+                  txt = '#include "github_ui.h"\n' + txt[:idx] + "github_ui_run();\n    " + txt[idx:]
+                  open(path, "w").write(txt)
+                  print("Injected before eglSwapBuffers in:", path)
+                  injected = True
+                  break
+          assert injected, "eglSwapBuffers not found in any cpp"
           PYEOF
           cd "$S/$N"
           sed -i "s/^LIBS .*/LIBS        := -lc -lkernel -lc++ -lSceShellCoreUtil -lSceSysmodule -lSceSystemService -lScePigletv2VSH -lScePrecompiledShaders -lSceNet -lSceNetCtl -lSceSsl -lSceHttp -lSceUserService -lScePad -lSceRtc/" Makefile

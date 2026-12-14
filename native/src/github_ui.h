@@ -17,6 +17,12 @@
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 
+static FILE* g_log = nullptr;
+static inline void gh_log(const char* msg) {
+    if (!g_log) g_log = fopen("/data/github_ps4_log.txt", "w");
+    if (g_log) { fprintf(g_log, "%s\n", msg); fflush(g_log); }
+}
+
 struct RepoItem {
     std::string name;
     std::string desc;
@@ -150,12 +156,15 @@ static void parse_repos(const std::string& json, std::vector<RepoItem>& repos) {
 }
 
 static std::string fetch_github_repos(const char* username, std::string& statusOut) {
+    gh_log("fetch: sceNetInit");
     sceNetInit();
     int poolId = sceNetPoolCreate("ghpool", 16384, 0);
-    if (poolId < 0) { statusOut = "NET POOL ERR"; return ""; }
+    if (poolId < 0) { statusOut = "NET POOL ERR"; gh_log("fetch: pool err"); return ""; }
+    gh_log("fetch: sceSslInit");
     int sslId = sceSslInit(262144);
+    gh_log("fetch: sceHttpInit");
     int httpId = sceHttpInit(poolId, sslId > 0 ? sslId : 0, 49152);
-    if (httpId < 0) { statusOut = "HTTP INIT ERR"; return ""; }
+    if (httpId < 0) { statusOut = "HTTP INIT ERR"; gh_log("fetch: http init err"); return ""; }
 
     int tmplId = sceHttpCreateTemplate(httpId, "GitHub-PS4/1.0", ORBIS_HTTP_VERSION_1_1, 1);
     if (tmplId < 0) { statusOut = "TMPL ERR"; sceHttpTerm(httpId); return ""; }
@@ -169,11 +178,13 @@ static std::string fetch_github_repos(const char* username, std::string& statusO
     if (reqId < 0) { statusOut = "REQ ERR"; sceHttpDeleteConnection(connId); sceHttpDeleteTemplate(tmplId); sceHttpTerm(httpId); return ""; }
 
     sceHttpAddRequestHeader(reqId, "Accept", "application/vnd.github+json", 0);
+    gh_log("fetch: sceHttpSendRequest");
     int sendRet = sceHttpSendRequest(reqId, nullptr, 0);
     if (sendRet < 0) {
         char buf[64];
         snprintf(buf, sizeof(buf), "SEND ERR 0x%08X", (unsigned)sendRet);
         statusOut = buf;
+        gh_log(buf);
         sceHttpDeleteRequest(reqId); sceHttpDeleteConnection(connId); sceHttpDeleteTemplate(tmplId); sceHttpTerm(httpId);
         return "";
     }
@@ -192,6 +203,7 @@ static std::string fetch_github_repos(const char* username, std::string& statusO
     char st[64];
     snprintf(st, sizeof(st), "HTTP %d (%d BYTES)", code, (int)body.size());
     statusOut = st;
+    gh_log(st);
 
     sceHttpDeleteRequest(reqId);
     sceHttpDeleteConnection(connId);
@@ -201,22 +213,30 @@ static std::string fetch_github_repos(const char* username, std::string& statusO
 }
 
 static void github_ui_run() {
+    gh_log("github_ui_run start");
     EGLDisplay dpy = eglGetCurrentDisplay();
     EGLSurface sfc = eglGetCurrentSurface(EGL_DRAW);
+    if (dpy == EGL_NO_DISPLAY || sfc == EGL_NO_SURFACE) {
+        gh_log("EGL_NO_DISPLAY or EGL_NO_SURFACE!");
+        return;
+    }
+    gh_log("EGL context active ok");
 
     sceUserServiceInitialize(nullptr);
     scePadInit();
     int32_t uid = 0;
     sceUserServiceGetInitialUser(&uid);
     int32_t pad = scePadOpen(uid, 0, 0, nullptr);
+    gh_log("Pad initialized");
 
     std::vector<RepoItem> repos;
-    std::string status = "LOADING 20091211MN...";
-    bool needFetch = true;
+    std::string status = "PRESS TRIANGLE TO LOAD";
+    bool needFetch = false;
     int selected = 0;
     uint32_t prevButtons = 0;
 
     glEnable(GL_SCISSOR_TEST);
+    gh_log("Entering UI loop");
 
     while (true) {
         if (needFetch) {
@@ -233,7 +253,7 @@ static void github_ui_run() {
             if (pressed & ORBIS_PAD_BUTTON_OPTIONS) break;
             if ((pressed & ORBIS_PAD_BUTTON_DOWN) && !repos.empty()) selected = (selected + 1) % (int)repos.size();
             if ((pressed & ORBIS_PAD_BUTTON_UP) && !repos.empty()) selected = (selected - 1 + (int)repos.size()) % (int)repos.size();
-            if (pressed & ORBIS_PAD_BUTTON_TRIANGLE) { status = "REFRESHING..."; needFetch = true; }
+            if (pressed & ORBIS_PAD_BUTTON_TRIANGLE) { status = "LOADING..."; needFetch = true; }
         }
 
         glDisable(GL_SCISSOR_TEST);
@@ -244,13 +264,13 @@ static void github_ui_run() {
         draw_rect(0, 0, 1920, 110, 0.086f, 0.106f, 0.133f);
         draw_rect(0, 110, 1920, 3, 0.188f, 0.212f, 0.239f);
         draw_text(70, 35, 5, "GITHUB PS4  -  USER: 20091211MN", 0.94f, 0.96f, 0.99f);
-        draw_text(1320, 42, 3, status.c_str(), 0.34f, 0.65f, 1.0f);
+        draw_text(1220, 42, 3, status.c_str(), 0.34f, 0.65f, 1.0f);
 
         int startIdx = (selected / 6) * 6;
         int y = 145;
         if (repos.empty()) {
             draw_rect(80, 180, 1760, 180, 0.086f, 0.106f, 0.133f);
-            draw_text(120, 230, 4, "NO REPOS LOADED YET", 0.9f, 0.9f, 0.9f);
+            draw_text(120, 230, 4, "GITHUB PS4 READY", 0.9f, 0.9f, 0.9f);
             draw_text(120, 290, 3, status.c_str(), 0.55f, 0.58f, 0.62f);
         } else {
             for (int i = startIdx; i < (int)repos.size() && i < startIdx + 6; i++) {
@@ -271,10 +291,11 @@ static void github_ui_run() {
         }
 
         draw_rect(0, 1005, 1920, 75, 0.086f, 0.106f, 0.133f);
-        draw_text(80, 1030, 3, "UP/DOWN: SELECT   TRIANGLE: REFRESH   OPTIONS: EXIT", 0.6f, 0.65f, 0.7f);
+        draw_text(80, 1030, 3, "UP/DOWN: SELECT   TRIANGLE: FETCH REPOS   OPTIONS: EXIT", 0.6f, 0.65f, 0.7f);
 
         eglSwapBuffers(dpy, sfc);
     }
 
     if (pad >= 0) scePadClose(pad);
+    exit(0);
 }
