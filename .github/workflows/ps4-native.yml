@@ -62,12 +62,18 @@ jobs:
                   lines.insert(inc_i, '#include "github_ui.h"\n')
                   open(path, "w").writelines(lines)
                   print("Injected cleanly in:", path)
+              mp = os.path.join(d, "main.cpp")
+              if os.path.exists(mp):
+                  mt = open(mp).read()
+                  mt = '#include <stdio.h>\n' + mt.replace("int main(", "static void log_boot(){FILE* f=fopen(\"/data/github_ps4_log.txt\",\"w\");if(f){fprintf(f,\"main_entered\\n\");fclose(f);}}\nint main(", 1)
+                  mt = mt.replace("{", "{\n    log_boot();", 1)
+                  open(mp, "w").write(mt)
                   injected = True
                   break
           assert injected, "eglSwapBuffers not found in any cpp"
           PYEOF
           cd "$S/$N"
-          sed -i "s/^LIBS .*/LIBS        := -lc -lkernel -lc++ -lSceShellCoreUtil -lSceSysmodule -lSceSystemService -lScePigletv2VSH -lScePrecompiledShaders -lSceNet -lSceNetCtl -lSceSsl -lSceHttp -lSceUserService -lScePad -lSceRtc/" Makefile
+          sed -i "/^LIBS / s/$/ -lSceNet -lSceSsl -lSceHttp -lSceUserService -lScePad/" Makefile
           sed -i "s/^VERSION .*/VERSION     := $VER/; s/^TITLE .*/TITLE       := GitHub PS4/; s/^TITLE_ID .*/TITLE_ID    := GHUB00001/; s/^CONTENT_ID .*/CONTENT_ID  := IV0000-GHUB00001_00-GITHUBPS4CLIENT0/" Makefile
           cp "$GITHUB_WORKSPACE/native/icon0.png" sce_sys/icon0.png || true
           make
