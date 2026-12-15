@@ -9,6 +9,7 @@
 
 #include <orbis/libkernel.h>
 #include <orbis/Sysmodule.h>
+#include "sysmod_ids.h"
 #include <orbis/UserService.h>
 #include <orbis/Pad.h>
 #include <orbis/Net.h>
@@ -223,21 +224,8 @@ static void github_ui_run() {
     }
     gh_log("EGL context active ok");
 
-#ifdef ORBIS_SYSMODULE_INTERNAL_USER_SERVICE
-    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE);
-#endif
-#ifdef ORBIS_SYSMODULE_INTERNAL_PAD
-    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_PAD);
-#endif
-#ifdef ORBIS_SYSMODULE_INTERNAL_NET
-    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET);
-#endif
-#ifdef ORBIS_SYSMODULE_INTERNAL_SSL
-    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL);
-#endif
-#ifdef ORBIS_SYSMODULE_INTERNAL_HTTP
-    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP);
-#endif
+gh_log("loading sysmodules");
+    load_all_sysmodules();
     gh_log("sysmodules loaded");
     int usRet = sceUserServiceInitialize(nullptr);
     char lb[64]; snprintf(lb, sizeof(lb), "userservice=0x%X", (unsigned)usRet); gh_log(lb);
