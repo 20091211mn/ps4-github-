@@ -8,6 +8,7 @@
 #include <string>
 
 #include <orbis/libkernel.h>
+#include <orbis/Sysmodule.h>
 #include <orbis/UserService.h>
 #include <orbis/Pad.h>
 #include <orbis/Net.h>
@@ -222,12 +223,31 @@ static void github_ui_run() {
     }
     gh_log("EGL context active ok");
 
-    sceUserServiceInitialize(nullptr);
-    scePadInit();
+#ifdef ORBIS_SYSMODULE_INTERNAL_USER_SERVICE
+    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE);
+#endif
+#ifdef ORBIS_SYSMODULE_INTERNAL_PAD
+    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_PAD);
+#endif
+#ifdef ORBIS_SYSMODULE_INTERNAL_NET
+    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET);
+#endif
+#ifdef ORBIS_SYSMODULE_INTERNAL_SSL
+    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL);
+#endif
+#ifdef ORBIS_SYSMODULE_INTERNAL_HTTP
+    sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP);
+#endif
+    gh_log("sysmodules loaded");
+    int usRet = sceUserServiceInitialize(nullptr);
+    char lb[64]; snprintf(lb, sizeof(lb), "userservice=0x%X", (unsigned)usRet); gh_log(lb);
+    int padInitRet = scePadInit();
+    snprintf(lb, sizeof(lb), "padInit=0x%X", (unsigned)padInitRet); gh_log(lb);
     int32_t uid = 0;
-    sceUserServiceGetInitialUser(&uid);
-    int32_t pad = scePadOpen(uid, 0, 0, nullptr);
-    gh_log("Pad initialized");
+    int uRet = sceUserServiceGetInitialUser(&uid);
+    snprintf(lb, sizeof(lb), "getUser=0x%X uid=%d", (unsigned)uRet, (int)uid); gh_log(lb);
+    int32_t pad = (uRet == 0) ? scePadOpen(uid, 0, 0, nullptr) : -1;
+    snprintf(lb, sizeof(lb), "padOpen=%d", (int)pad); gh_log(lb);
 
     std::vector<RepoItem> repos;
     std::string status = "PRESS TRIANGLE TO LOAD";
