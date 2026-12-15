@@ -10,6 +10,7 @@
 #include <orbis/libkernel.h>
 #include <orbis/Sysmodule.h>
 #include "sysmod_ids.h"
+#include "sysmod_ids.h"
 #include <orbis/UserService.h>
 #include <orbis/Pad.h>
 #include <orbis/Net.h>

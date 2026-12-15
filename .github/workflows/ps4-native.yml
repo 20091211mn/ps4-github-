@@ -64,6 +64,21 @@ jobs:
           open(sys.argv[2], "w").writelines(lines)
           print("Generated sysmod_ids.h:\n" + "".join(lines))
           SYSEOF
+          python3 - "$OO_PS4_TOOLCHAIN/include/orbis/Sysmodule.h" "$S/$N/$N/sysmod_ids.h" << 'SYSEOF'
+          import sys, re
+          src = open(sys.argv[1]).read()
+          wanted = ["USER_SERVICE", "PAD", "NET", "SSL", "HTTP"]
+          lines = ["#pragma once\n", "static inline void load_all_sysmodules() {\n"]
+          for key in wanted:
+              m = re.findall(r'\b((?:ORBIS|SCE)_SYSMODULE_INTERNAL_' + key + r')\b', src)
+              if not m:
+                  m = re.findall(r'\b((?:ORBIS|SCE)_SYSMODULE_' + key + r')\b', src)
+              if m:
+                  lines.append(f"    sceSysmoduleLoadModuleInternal({m[0]});\n")
+          lines.append("}\n")
+          open(sys.argv[2], "w").writelines(lines)
+          print("Generated sysmod_ids.h:\n" + "".join(lines))
+          SYSEOF
           python3 - "$S/$N/$N" << 'PYEOF'
           import os, sys, glob
           d = sys.argv[1]
